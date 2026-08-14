@@ -1,0 +1,6 @@
+node_modules
+dist
+*.tsbuildinfo
+.clasp.json
+.env
+.DS_Store
