@@ -2,19 +2,20 @@ import { useMemo } from 'react'
 import {
   ArrowDownRight,
   ArrowUpRight,
-  CalendarDays,
-  ClipboardList,
+  BookOpen,
   CloudUpload,
   File,
   FileImage,
   FileSpreadsheet,
   FileText,
   FolderOpen,
+  GraduationCap,
   HeartHandshake,
+  LayoutDashboard,
   Megaphone,
   Palette,
   Presentation,
-  Target,
+  Settings,
   UserCheck,
   Users,
   type LucideIcon,
@@ -22,7 +23,6 @@ import {
 import { colorFor } from '../data'
 import { computeDutyInfo, formatDateLabel, formatDayLabel } from '../tod'
 import { useToDEntries } from '../useToDEntries'
-import { DIBELS_URL } from '../navigation'
 import type { DriveFileType } from '../drive'
 import { Avatar, Badge, Card, TableShell } from '../components/ui'
 
@@ -76,19 +76,19 @@ interface QuickLink {
 
 const quickLinks: QuickLink[] = [
   {
-    key: 'dibels',
-    label: 'DIBELS Records',
-    description: 'Benchmark & progress monitoring',
-    icon: Target,
-    href: DIBELS_URL,
+    key: 'overview',
+    label: 'Overview',
+    description: 'School dashboard overview',
+    icon: LayoutDashboard,
+    navigateId: 'overview',
     tile: 'bg-blue-600 text-white shadow-blue-600/30',
   },
   {
-    key: 'timetable',
-    label: 'Timetable',
-    description: 'Class, teacher & exam timetables',
-    icon: CalendarDays,
-    navigateId: 'drive-timetable',
+    key: 'academic',
+    label: 'Academic',
+    description: 'Reading, PD, plans & timetables',
+    icon: BookOpen,
+    navigateId: 'academic',
     tile: 'bg-violet-500 text-white shadow-violet-500/30',
   },
   {
@@ -100,12 +100,28 @@ const quickLinks: QuickLink[] = [
     tile: 'bg-emerald-500 text-white shadow-emerald-500/30',
   },
   {
-    key: 'hod',
-    label: 'HOD Minutes',
-    description: 'Agendas, minutes & action tracker',
-    icon: ClipboardList,
-    navigateId: 'drive-hod',
+    key: 'staff',
+    label: 'Staff',
+    description: 'Staff directory & meetings',
+    icon: Users,
+    navigateId: 'staff-teaching',
     tile: 'bg-amber-500 text-white shadow-amber-500/30',
+  },
+  {
+    key: 'students',
+    label: 'Students',
+    description: 'Student records & enrollment',
+    icon: GraduationCap,
+    navigateId: 'students',
+    tile: 'bg-cyan-500 text-white shadow-cyan-500/30',
+  },
+  {
+    key: 'settings',
+    label: 'Settings',
+    description: 'Profile & preferences',
+    icon: Settings,
+    navigateId: 'settings',
+    tile: 'bg-slate-600 text-white shadow-slate-600/30',
   },
 ]
 
@@ -167,7 +183,7 @@ export default function DashboardView({ stats, userName, onNavigate }: Dashboard
     <div>
       <div className="mb-6">
         <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">Overview</p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">Good morning, {userName.split(' ')[0]}</h1>
+        <h1 className="mt-1 text-2xl font-bold text-slate-900">Welcome, {userName.split(' ')[0]}</h1>
         <p className="mt-1 text-sm text-slate-500">Langthel Lower Secondary School · {todayLabel}</p>
       </div>
 
