@@ -641,6 +641,9 @@ function handleUpdateProfile(payload) {
     }
     if (payload.photo !== undefined) {
       var photo = String(payload.photo != null ? payload.photo : '').trim();
+      if (photo.length > 40000) {
+        return responseJSON_({ status: 'error', message: 'Photo is too large to store. Please upload a smaller image.' });
+      }
       userSheet.getRange(rowIndex, ensureHeader('Photo')).setValue(photo);
     }
 
