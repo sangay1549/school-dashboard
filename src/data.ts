@@ -15,8 +15,8 @@ export interface Student {
 export interface TeachingStaff {
   id: number
   name: string
-  subject: string
-  role: 'Teacher' | 'Subject Lead' | 'Head of Department'
+  subject?: string
+  role?: 'Teacher' | 'Subject Lead' | 'Head of Department'
   assignedClasses: string[]
   email: string
   status: StaffStatus

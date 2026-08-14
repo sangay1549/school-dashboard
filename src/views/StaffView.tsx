@@ -22,14 +22,16 @@ interface StaffViewProps {
 
 const PAGE_SIZE = 10
 
-const roleTone: Record<TeachingStaff['role'], 'blue' | 'violet' | 'amber'> = {
+type StaffRole = NonNullable<TeachingStaff['role']>
+
+const roleTone: Record<StaffRole, 'blue' | 'violet' | 'amber'> = {
   Teacher: 'blue',
   'Subject Lead': 'violet',
   'Head of Department': 'amber',
 }
 
-function roleToneFor(role: string): 'blue' | 'violet' | 'amber' | 'rose' {
-  return roleTone[role as TeachingStaff['role']] ?? 'rose'
+function roleToneFor(role: TeachingStaff['role'] | undefined): 'blue' | 'violet' | 'amber' | 'rose' {
+  return role ? (roleTone[role as StaffRole] ?? 'rose') : 'rose'
 }
 
 export default function StaffView({
@@ -51,8 +53,8 @@ export default function StaffView({
       (t) =>
         !q ||
         t.name.toLowerCase().includes(q) ||
-        t.subject.toLowerCase().includes(q) ||
-        t.role.toLowerCase().includes(q) ||
+        (t.subject ?? '').toLowerCase().includes(q) ||
+        (t.role ?? '').toLowerCase().includes(q) ||
         t.email.toLowerCase().includes(q) ||
         t.assignedClasses.join(', ').toLowerCase().includes(q),
     )
@@ -136,12 +138,22 @@ export default function StaffView({
                 </div>
               </td>
               <td className="px-6 py-4">
-                <Badge tone={roleToneFor(t.role)}>{t.role}</Badge>
+                {t.role ? (
+                  <Badge tone={roleToneFor(t.role)}>{t.role}</Badge>
+                ) : (
+                  <span className="text-sm text-slate-400">—</span>
+                )}
               </td>
               <td className="px-6 py-4">
-                <p className="text-sm font-medium text-slate-700">{t.subject}</p>
-                {t.assignedClasses.length > 0 && (
-                  <p className="mt-0.5 text-xs font-medium text-slate-400">{t.assignedClasses.join(', ')}</p>
+                {t.subject ? (
+                  <>
+                    <p className="text-sm font-medium text-slate-700">{t.subject}</p>
+                    {t.assignedClasses.length > 0 && (
+                      <p className="mt-0.5 text-xs font-medium text-slate-400">{t.assignedClasses.join(', ')}</p>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-sm text-slate-400">—</span>
                 )}
               </td>
               <td className="px-6 py-4">

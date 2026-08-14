@@ -91,11 +91,11 @@ function studentFromDetail(detail: StudentDetail, index: number): Student | null
 function teacherFromDetail(detail: TeacherDetail, index: number): TeachingStaff | null {
   const name = detail.name && detail.name.trim() ? detail.name.trim() : ''
   if (!name) return null
-  const role = detail.role === 'Subject Lead' || detail.role === 'Head of Department' ? detail.role : 'Teacher'
+  const role = detail.role ? (detail.role as TeachingStaff['role']) : undefined
   return {
     id: Number(detail.employeeId) || index + 1,
     name,
-    subject: detail.subject || 'General',
+    subject: detail.subject || undefined,
     role,
     assignedClasses: [],
     email: detail.email || '',
