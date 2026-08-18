@@ -13,7 +13,16 @@ const PLANS_FOLDER_ID = '1G1m3sd_xsDNS1n07BOuVydO01FPK_6JY';
 const TIMETABLE_FOLDER_ID = '1W6huO5gUhRZlB8dMK_ohI9Z7IvdWDYYz';
 const DETAIL_OF_TEACHERS_SHEET_ID = '1fVUGi7BaGuNQ4n5GkKlzbLnV0ofZjZ591Hm9aPlkS3U';
 const STUDENTS_DETAIL_SHEET_ID = '1EXs5Fk4e1dQkLqgklNoPDGSRcSCR5kVg';
-const DIBELS_FOLDER_ID = '1znGg0mT1rzansJGLU09bHd-DAmHuU-lq';
+// Live "Assembly Reading" register backed by an editable in-app grid. The tab is
+// resolved by sheet id (gid) so the tab can be renamed without touching the code.
+const ASSEMBLY_READING_SHEET_ID = '18EW9DRoYt6XHSoV7nDIwqtRCqMIdOBId';
+const ASSEMBLY_READING_GID = 1793807963;
+// Live school calendar (programs / events) spreadsheet backing the "School
+// Calendar" section and the overview "Upcoming Programs" card. The tab is
+// resolved by sheet id (gid) so the tab can be renamed without touching code.
+const SCHOOL_CALENDAR_SHEET_ID = '1PIIcGTbL_BNo1yJkNKJxpFs6NmkDz67CByG_V1Az__Q';
+const SCHOOL_CALENDAR_GID = 380249235;
+const DIBELS_FOLDER_ID = '1XItx9eEoHt9IO1bAyu3-AINYrIjqpda3';
 const MEETING_MINUTES_FOLDER_ID = '1TbbuDKc4ZahbkkVma7hVcjfOWWM-_MbM';
 const ACTION_PLAN_FOLDER_ID = '1AHf7MulTfZcXfJbENT02N1Rn3ZrmZ0Ne';
 // Class Subfolder IDs under Plans
@@ -47,6 +56,12 @@ function doGet(e) {
   if (p.action === 'getStudentsDetail') {
     return handleGetStudentsDetail();
   }
+  if (p.action === 'getAssemblyReading') {
+    return handleGetAssemblyReading();
+  }
+  if (p.action === 'getSchoolCalendar') {
+    return handleGetSchoolCalendar();
+  }
   if (p.action === 'patchUserEmails') {
     return handlePatchUserEmails();
   }
@@ -75,6 +90,15 @@ function doPost(e) {
   }
   if (contents.action === 'getStudentsDetail') {
     return handleGetStudentsDetail();
+  }
+  if (contents.action === 'getAssemblyReading') {
+    return handleGetAssemblyReading();
+  }
+  if (contents.action === 'getSchoolCalendar') {
+    return handleGetSchoolCalendar();
+  }
+  if (contents.action === 'updateAssemblyReading') {
+    return handleUpdateAssemblyReading(contents);
   }
   if (contents.action === 'fetchFolder') {
     return handleFetchFolder(contents);
@@ -236,6 +260,36 @@ function readSheetIntoRecords_(sheetId) {
   return combinedData;
 }
 
+// Reads every non-empty row of the given tab (by name) and returns them keyed
+// by the sheet headers (plus a "tab" key for the sheet name). Falls back to
+// reading every tab when the named tab cannot be found.
+function readSheetTabIntoRecords_(sheetId, tabName) {
+  var ss = SpreadsheetApp.openById(sheetId);
+  var sheet = ss.getSheetByName(tabName);
+  if (!sheet) return readSheetIntoRecords_(sheetId);
+
+  var data = sheet.getDataRange().getDisplayValues();
+  var combinedData = [];
+
+  if (data.length > 1) {
+    var headerIndex = findHeaderRowIndex_(data);
+    var headers = data[headerIndex];
+    var rows = data.slice(headerIndex + 1);
+
+    rows.forEach(function (row) {
+      if (!row[0]) return;
+
+      var item = { tab: sheet.getName() };
+      headers.forEach(function (header, index) {
+        if (header) item[header] = row[index];
+      });
+      combinedData.push(item);
+    });
+  }
+
+  return combinedData;
+}
+
 function handleGetTeachersDetail() {
   try {
     if (!String(DETAIL_OF_TEACHERS_SHEET_ID || '').trim()) {
@@ -245,12 +299,16 @@ function handleGetTeachersDetail() {
       });
     }
     var cache = CacheService.getScriptCache();
-    var cacheKey = 'teachers_detail_v2';
+    var cacheKey = 'teachers_detail_v3';
     var cached = cache.get(cacheKey);
     if (cached) {
       return responseJSON_({ status: 'success', data: JSON.parse(cached) });
     }
-    var data = readSheetIntoRecords_(DETAIL_OF_TEACHERS_SHEET_ID);
+    // The "Staff" tab is the canonical register with the full contact details.
+    // Other tabs (Attendance, Teachers, Support, List of Teachers, Total Staff)
+    // use different column layouts and are excluded so they don't pollute the
+    // directory with duplicate or partial rows.
+    var data = readSheetTabIntoRecords_(DETAIL_OF_TEACHERS_SHEET_ID, 'Staff');
     try {
       cache.put(cacheKey, JSON.stringify(data), 1800);
     } catch (cacheErr) {}
@@ -324,6 +382,195 @@ function handleGetStudentsDetail() {
       cache.put(cacheKey, JSON.stringify(data), 1800);
     } catch (cacheErr) {}
     return responseJSON_({ status: 'success', data: data });
+  } catch (error) {
+    return responseJSON_({ status: 'error', message: error.toString() });
+  }
+}
+
+// ---- Assembly Reading (editable in-app grid) ----
+// The frontend renders the register as an editable table. Reads return the tab's
+// actual headers plus each data row keyed by header with a "_rowNumber" (the real
+// 1-based sheet row) so inline edits can be written straight back to the cell.
+
+// Resolves a tab by its numeric sheet id (gid); falls back to the first tab so the
+// grid keeps working even if the tab is renamed.
+function findSheetByGid_(ss, gid) {
+  var sheets = ss.getSheets();
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].getSheetId() === gid) return sheets[i];
+  }
+  return sheets[0] || null;
+}
+
+// Normalises a header label so "Class / Section" and "class / section" both match.
+function normalizeHeaderLabel_(label) {
+  return String(label || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+function handleGetAssemblyReading() {
+  try {
+    if (!String(ASSEMBLY_READING_SHEET_ID || '').trim()) {
+      return responseJSON_({ status: 'error', message: 'The Assembly Reading spreadsheet is not connected (ASSEMBLY_READING_SHEET_ID).' });
+    }
+    var ss = SpreadsheetApp.openById(ASSEMBLY_READING_SHEET_ID);
+    var sheet = findSheetByGid_(ss, ASSEMBLY_READING_GID);
+    if (!sheet) {
+      return responseJSON_({ status: 'error', message: 'The Assembly Reading tab could not be found in the spreadsheet.' });
+    }
+
+    var data = sheet.getDataRange().getDisplayValues();
+    if (data.length < 2) {
+      return responseJSON_({ status: 'success', data: { tab: sheet.getName(), headerRow: 1, headers: [], rows: [] } });
+    }
+
+    var headerIndex = findHeaderRowIndex_(data);
+    var headers = data[headerIndex];
+    var rows = [];
+
+    for (var r = headerIndex + 1; r < data.length; r++) {
+      var row = data[r];
+      var item = { _rowNumber: r + 1, tab: sheet.getName() };
+      var filled = false;
+      for (var c = 0; c < headers.length; c++) {
+        if (headers[c]) item[headers[c]] = row[c];
+        if (String(row[c] || '').trim() !== '') filled = true;
+      }
+      if (filled) rows.push(item);
+    }
+
+    return responseJSON_({
+      status: 'success',
+      data: { tab: sheet.getName(), headerRow: headerIndex + 1, headers: headers, rows: rows },
+    });
+  } catch (error) {
+    return responseJSON_({ status: 'error', message: error.toString() });
+  }
+}
+
+function handleUpdateAssemblyReading(payload) {
+  try {
+    var updates = (payload && Array.isArray(payload.updates)) ? payload.updates : [];
+    if (updates.length === 0) {
+      return responseJSON_({ status: 'error', message: 'No cell updates were provided.' });
+    }
+    if (!String(ASSEMBLY_READING_SHEET_ID || '').trim()) {
+      return responseJSON_({ status: 'error', message: 'The Assembly Reading spreadsheet is not connected (ASSEMBLY_READING_SHEET_ID).' });
+    }
+
+    var ss = SpreadsheetApp.openById(ASSEMBLY_READING_SHEET_ID);
+    var sheet = findSheetByGid_(ss, ASSEMBLY_READING_GID);
+    if (!sheet) {
+      return responseJSON_({ status: 'error', message: 'The Assembly Reading tab could not be found.' });
+    }
+
+    var data = sheet.getDataRange().getDisplayValues();
+    if (data.length < 2) {
+      return responseJSON_({ status: 'error', message: 'The Assembly Reading tab appears to be empty.' });
+    }
+    var headerIndex = findHeaderRowIndex_(data);
+    var headers = data[headerIndex];
+
+    var colMap = {};
+    for (var c = 0; c < headers.length; c++) {
+      colMap[normalizeHeaderLabel_(headers[c])] = c;
+    }
+
+    var saved = 0;
+    var failed = [];
+    for (var i = 0; i < updates.length; i++) {
+      var u = updates[i] || {};
+      var rowNum = Number(u.row);
+      var colKey = normalizeHeaderLabel_(u.column);
+
+      if (!rowNum || !colKey || rowNum < headerIndex + 2) {
+        failed.push({ row: rowNum, column: u.column, message: 'Invalid row number.' });
+        continue;
+      }
+      if (colMap[colKey] === undefined) {
+        failed.push({ row: rowNum, column: u.column, message: 'Column "' + u.column + '" was not found in the tab.' });
+        continue;
+      }
+      try {
+        var value = (u.value != null) ? String(u.value) : '';
+        sheet.getRange(rowNum, colMap[colKey] + 1).setValue(value);
+        saved++;
+      } catch (err) {
+        failed.push({ row: rowNum, column: u.column, message: err.toString() });
+      }
+    }
+
+    if (saved === 0 && failed.length > 0) {
+      return responseJSON_({ status: 'error', message: 'None of the cell changes could be saved.', data: { saved: 0, failed: failed } });
+    }
+
+    return responseJSON_({
+      status: 'success',
+      message: saved + ' cell update(s) saved to the Assembly Reading sheet.' + (failed.length ? ' ' + failed.length + ' failed.' : ''),
+      data: { saved: saved, failed: failed },
+    });
+  } catch (error) {
+    return responseJSON_({ status: 'error', message: error.toString() });
+  }
+}
+
+// Each month of the school calendar lives on its own tab (e.g. "August",
+// "Aug 2026"). Resolve the tab that matches today's month, falling back to the
+// tab pinned by GID so the card keeps working even when tab names change.
+function findCurrentMonthCalendarSheet_(ss) {
+  var now = new Date();
+  var monthName = now.toLocaleDateString('en', { month: 'long' }).toLowerCase();
+  var monthShort = monthName.slice(0, 3);
+  var monthNum = now.getMonth() + 1;
+  var year = now.getFullYear();
+
+  var sheets = ss.getSheets();
+  for (var i = 0; i < sheets.length; i++) {
+    var name = String(sheets[i].getName() || '').trim().toLowerCase();
+    var hasMonthName = name.indexOf(monthName) >= 0 || name.indexOf(monthShort) >= 0;
+    var hasMonthNum = name.indexOf('month ' + monthNum) >= 0 || name.indexOf('/' + monthNum) >= 0;
+    if (!hasMonthName && !hasMonthNum) continue;
+
+    // Prefer a tab with the matching month. A year in the name only blocks the
+    // match when it is a different year than today's.
+    var hasYear = name.indexOf(String(year)) >= 0;
+    var hasOtherYear = !hasYear && /\d{4}/.test(name);
+    if (!hasOtherYear) return sheets[i];
+  }
+  return findSheetByGid_(ss, SCHOOL_CALENDAR_GID) || sheets[0] || null;
+}
+
+function handleGetSchoolCalendar() {
+  try {
+    if (!String(SCHOOL_CALENDAR_SHEET_ID || '').trim()) {
+      return responseJSON_({ status: 'error', message: 'The school calendar spreadsheet is not connected (SCHOOL_CALENDAR_SHEET_ID).' });
+    }
+    var ss = SpreadsheetApp.openById(SCHOOL_CALENDAR_SHEET_ID);
+    var sheet = findCurrentMonthCalendarSheet_(ss);
+    if (!sheet) {
+      return responseJSON_({ status: 'error', message: 'The school calendar tab could not be found in the spreadsheet.' });
+    }
+
+    var data = sheet.getDataRange().getDisplayValues();
+    if (data.length < 2) {
+      return responseJSON_({ status: 'success', data: [] });
+    }
+
+    var headerIndex = findHeaderRowIndex_(data);
+    var headers = data[headerIndex];
+    var rows = [];
+
+    for (var r = headerIndex + 1; r < data.length; r++) {
+      var row = data[r];
+      var item = { tab: sheet.getName() };
+      var filled = false;
+      for (var c = 0; c < headers.length; c++) {
+        if (headers[c]) item[headers[c]] = row[c];
+        if (String(row[c] || '').trim() !== '') filled = true;
+      }
+      if (filled) rows.push(item);
+    }
+
+    return responseJSON_({ status: 'success', data: rows });
   } catch (error) {
     return responseJSON_({ status: 'error', message: error.toString() });
   }
@@ -845,6 +1092,7 @@ function shareAllFolders() {
     { id: PLANS_FOLDER_ID, label: 'Plans folder' },
     { id: DETAIL_OF_TEACHERS_SHEET_ID, label: 'Teachers detail sheet' },
     { id: STUDENTS_DETAIL_SHEET_ID, label: 'Students detail sheet' },
+    { id: SCHOOL_CALENDAR_SHEET_ID, label: 'School calendar sheet' },
     { id: CLASS_PP_FOLDER_ID, label: 'Plans - PP' },
     { id: CLASS_1_FOLDER_ID, label: 'Plans - Class 1' },
     { id: CLASS_2_FOLDER_ID, label: 'Plans - Class 2' },

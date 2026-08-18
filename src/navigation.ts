@@ -1,4 +1,4 @@
-import { BookOpen, GraduationCap, HeartHandshake, LayoutDashboard, Palette, Settings, Users, type LucideIcon } from 'lucide-react'
+import { BookOpen, CalendarDays, GraduationCap, HeartHandshake, LayoutDashboard, Palette, Settings, Users, type LucideIcon } from 'lucide-react'
 
 export interface NavChild {
   id: string
@@ -31,6 +31,7 @@ export const navItems: NavItem[] = [
         children: [
           { id: 'academic-reading-dibels', label: 'DIBELS Reading Record' },
           { id: 'academic-reading-general', label: 'General Reading 2026' },
+          { id: 'academic-reading-assembly', label: 'Assembly Reading' },
         ],
       },
       { id: 'drive-pd', label: 'PD' },
@@ -54,6 +55,7 @@ export const navItems: NavItem[] = [
     ],
   },
   { id: 'drive-wellbeing', label: 'Well-Being', icon: HeartHandshake },
+  { id: 'school-calendar', label: 'School Calendar', icon: CalendarDays },
   {
     id: 'staff',
     label: 'Staff',

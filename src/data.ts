@@ -10,6 +10,7 @@ export interface Student {
   status: StudentStatus
   grade: string
   color: AvatarColor
+  attendanceSource?: 'sheet' | 'fallback'
 }
 
 export interface TeachingStaff {

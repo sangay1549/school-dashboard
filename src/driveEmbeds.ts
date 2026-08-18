@@ -4,6 +4,8 @@ export interface DriveEmbedConfig {
   embedUrl: string
   folderUrl: string
   openLabel?: string
+  editUrl?: string
+  editLabel?: string
 }
 
 const embedUrlFor = (folderId: string) => `https://drive.google.com/embeddedfolderview?id=${folderId}#list`
@@ -19,12 +21,37 @@ export const STUDENTS_DETAIL_SHEET_URL = `https://docs.google.com/spreadsheets/d
 export const TEACHERS_DETAIL_SHEET_EMBED_URL = `https://docs.google.com/spreadsheets/d/${TEACHERS_DETAIL_SHEET_ID}/htmlembed?widget=true&headers=false`
 export const STUDENTS_DETAIL_SHEET_EMBED_URL = `https://docs.google.com/spreadsheets/d/${STUDENTS_DETAIL_SHEET_ID}/htmlembed?widget=true&headers=false`
 
+// Live test / exam spreadsheet and presentation backing the
+// "Test / Exam Related" section.
+export const TESTS_SHEET_ID = '1JV_3VKekE4kLRBzKlEdWl1b7OoIMLwdt'
+export const TESTS_SHEET_GID = '1161584773'
+export const TESTS_SHEET_URL = `https://docs.google.com/spreadsheets/d/${TESTS_SHEET_ID}/edit`
+export const TESTS_SHEET_EMBED_URL = `https://docs.google.com/spreadsheets/d/${TESTS_SHEET_ID}/htmlembed?gid=${TESTS_SHEET_GID}&widget=true&headers=false`
+
+// Live assembly reading spreadsheet backing the "Assembly Reading" section.
+export const ASSEMBLY_READING_SHEET_ID = '18EW9DRoYt6XHSoV7nDIwqtRCqMIdOBId'
+export const ASSEMBLY_READING_SHEET_GID = '1793807963'
+export const ASSEMBLY_READING_SHEET_URL = `https://docs.google.com/spreadsheets/d/${ASSEMBLY_READING_SHEET_ID}/edit`
+export const ASSEMBLY_READING_SHEET_EDIT_URL = `https://docs.google.com/spreadsheets/d/${ASSEMBLY_READING_SHEET_ID}/edit#gid=${ASSEMBLY_READING_SHEET_GID}`
+export const ASSEMBLY_READING_SHEET_EMBED_URL = `https://docs.google.com/spreadsheets/d/${ASSEMBLY_READING_SHEET_ID}/htmlembed?gid=${ASSEMBLY_READING_SHEET_GID}&widget=true&headers=false`
+
+export const TESTS_PRESENTATION_ID = '1WRlK1KIbhhel-enn835z0nYnQpIvUMrj'
+export const TESTS_PRESENTATION_URL = `https://docs.google.com/presentation/d/${TESTS_PRESENTATION_ID}/edit`
+export const TESTS_PRESENTATION_EMBED_URL = `https://docs.google.com/presentation/d/${TESTS_PRESENTATION_ID}/embed?start=false&loop=false&delayms=3000`
+
+// Live school calendar spreadsheet backing the "School Calendar" section and the
+// overview "Upcoming Programs" card.
+export const SCHOOL_CALENDAR_SHEET_ID = '1PIIcGTbL_BNo1yJkNKJxpFs6NmkDz67CByG_V1Az__Q'
+export const SCHOOL_CALENDAR_GID = '380249235'
+export const SCHOOL_CALENDAR_SHEET_URL = `https://docs.google.com/spreadsheets/d/${SCHOOL_CALENDAR_SHEET_ID}/edit#gid=${SCHOOL_CALENDAR_GID}`
+export const SCHOOL_CALENDAR_SHEET_EMBED_URL = `https://docs.google.com/spreadsheets/d/${SCHOOL_CALENDAR_SHEET_ID}/htmlembed?gid=${SCHOOL_CALENDAR_GID}&widget=true&headers=false`
+
 // Folder IDs
 export const MEETING_MINUTES_FOLDER_ID = '1TbbuDKc4ZahbkkVma7hVcjfOWWM-_MbM'
 export const PD_FOLDER_ID = '1AotCRCRP5hWCEp1vK6gNJ4J-EJO3GHqJ'
 export const PLANS_FOLDER_ID = '1G1m3sd_xsDNS1n07BOuVydO01FPK_6JY'
 export const TIMETABLE_FOLDER_ID = '1W6huO5gUhRZlB8dMK_ohI9Z7IvdWDYYz'
-export const DIBELS_FOLDER_ID = '1znGg0mT1rzansJGLU09bHd-DAmHuU-lq'
+export const DIBELS_FOLDER_ID = '1XItx9eEoHt9IO1bAyu3-AINYrIjqpda3'
 
 // Pre-built embed / direct URLs
 export const MEETING_MINUTES_EMBED_URL = embedUrlFor(MEETING_MINUTES_FOLDER_ID)
@@ -74,18 +101,20 @@ export const driveEmbeds: Record<string, DriveEmbedConfig> = {
     folderUrl: TIMETABLE_FOLDER_URL,
     openLabel: 'Open Timetable in Google Drive',
   },
-  'academic-reading-dibels': {
-    title: 'DIBELS Reading',
-    subtitle: 'DIBELS reading assessments and records stored in the shared Drive folder',
-    embedUrl: DIBELS_EMBED_URL,
-    folderUrl: DIBELS_FOLDER_URL,
-    openLabel: 'Open DIBELS Folder in Google Drive',
+  'academic-reading-assembly': {
+    title: 'Assembly Reading',
+    subtitle: 'Live assembly reading records synced from the Google Sheet',
+    embedUrl: ASSEMBLY_READING_SHEET_EMBED_URL,
+    folderUrl: ASSEMBLY_READING_SHEET_URL,
+    openLabel: 'Open in Google Sheets',
+    editUrl: ASSEMBLY_READING_SHEET_EDIT_URL,
+    editLabel: 'Edit in Google Sheets',
   },
-  'academic-reading-general': {
-    title: 'General Reading 2026',
-    subtitle: 'General reading records stored in the shared Drive folder',
-    embedUrl: DIBELS_EMBED_URL,
-    folderUrl: DIBELS_FOLDER_URL,
-    openLabel: 'Open Reading Folder in Google Drive',
+  'school-calendar': {
+    title: 'School Calendar',
+    subtitle: 'Live school calendar of programs and events from the shared Google Sheet',
+    embedUrl: SCHOOL_CALENDAR_SHEET_EMBED_URL,
+    folderUrl: SCHOOL_CALENDAR_SHEET_URL,
+    openLabel: 'Open in Google Sheets',
   },
 }

@@ -157,13 +157,18 @@ export interface TeacherDetail {
   status?: string
 }
 
+// Matches the real "Detail of Teachers" sheet headers. The register does not
+// have literal "Role", "Subject" or "Status" columns: the role lives in the
+// "Title"/"Designation" column, the subject (when present) is recorded under
+// "Any other relevant information", and there is no status column at all, so
+// those stay empty and the matching columns are hidden from the directory.
 function normalizeTeacherDetail(row: Record<string, unknown>): TeacherDetail {
   return {
     tab: typeof row.tab === 'string' ? row.tab : undefined,
-    employeeId: pickFromRow(row, [/employee|^id$/]),
+    employeeId: pickFromRow(row, [/sl\.?no|emlpoyee|employee|^eid|^id$/]),
     name: pickFromRow(row, [/name/]),
-    subject: pickFromRow(row, [/subject/]),
-    role: pickFromRow(row, [/role/]),
+    subject: pickFromRow(row, [/subject|relevant information/]),
+    role: pickFromRow(row, [/role|title|designation/]),
     email: pickFromRow(row, [/email/]),
     phone: pickFromRow(row, [/phone|contact/]),
     status: pickFromRow(row, [/status/]),
@@ -214,6 +219,37 @@ export async function fetchStudentsDetail(): Promise<StudentDetail[]> {
   return rows.map((row) => normalizeStudentDetail(row))
 }
 
+// ---- School Calendar ----
+// Reads the school calendar tab (programs / events) from the shared sheet. Header
+// names can vary, so each field is matched against a small set of forgiving
+// patterns and rows without a usable activity are dropped.
+export interface SchoolCalendarEntry {
+  tab?: string
+  date?: string
+  month?: string
+  activity?: string
+  details?: string
+}
+
+function normalizeSchoolCalendarEntry(row: Record<string, unknown>): SchoolCalendarEntry {
+  const activity = pickFromRow(row, [/program|activit|event|title|item|description|activity/])
+  if (!activity) return { tab: typeof row.tab === 'string' ? row.tab : undefined }
+  return {
+    tab: typeof row.tab === 'string' ? row.tab : undefined,
+    date: pickFromRow(row, [/^date$|^day$|^when$|^time$|schedule/]),
+    month: pickFromRow(row, [/^month$/]),
+    activity,
+    details: pickFromRow(row, [/detail|note|remark|venue|location|remarks|info/]),
+  }
+}
+
+export async function fetchSchoolCalendar(): Promise<SchoolCalendarEntry[]> {
+  const json = await request<ApiEnvelope<Record<string, unknown>[]>>({ action: 'getSchoolCalendar' })
+  if (json?.status !== 'success') throw new Error(json?.message || 'Failed to load the school calendar from the sheet.')
+  const rows = Array.isArray(json.data) ? json.data : []
+  return rows.map((row) => normalizeSchoolCalendarEntry(row))
+}
+
 export interface ClassEnrollment {
   className: string
   boys: number
@@ -253,4 +289,63 @@ export function totalStudentsFromDetail(rows: StudentDetail[]): number {
     }
   }
   return summarizeEnrollment(rows).reduce((sum, e) => sum + e.total, 0)
+}
+
+// ---- Assembly Reading (editable in-app grid) ----
+// GET returns the register tab's actual headers plus every data row keyed by its
+// header, with a "_rowNumber" that matches the real sheet row so inline edits can
+// be written straight back. POST accepts a batch of { row, column, value } cells.
+
+export interface AssemblyReadingRow {
+  _rowNumber: number
+  tab?: string
+  [header: string]: string | number | undefined
+}
+
+export interface AssemblyReadingGrid {
+  tab: string
+  headerRow: number
+  headers: string[]
+  rows: AssemblyReadingRow[]
+}
+
+export interface AssemblyReadingCellUpdate {
+  row: number
+  column: string
+  value: string
+}
+
+export interface AssemblyReadingCellFailure {
+  row: number
+  column: string
+  message: string
+}
+
+export interface AssemblyReadingSaveResult {
+  saved: number
+  failed: AssemblyReadingCellFailure[]
+}
+
+export async function fetchAssemblyReading(): Promise<AssemblyReadingGrid> {
+  const json = await request<ApiEnvelope<AssemblyReadingGrid>>({ action: 'getAssemblyReading' })
+  if (json?.status !== 'success' || !json.data) {
+    throw new Error(json?.message || 'Failed to load assembly reading records from the sheet.')
+  }
+  return {
+    tab: json.data.tab || '',
+    headerRow: json.data.headerRow,
+    headers: Array.isArray(json.data.headers) ? json.data.headers : [],
+    rows: Array.isArray(json.data.rows) ? json.data.rows : [],
+  }
+}
+
+export async function updateAssemblyReadingCells(updates: AssemblyReadingCellUpdate[]): Promise<AssemblyReadingSaveResult> {
+  const json = await request<ApiEnvelope<AssemblyReadingSaveResult>>({ action: 'updateAssemblyReading', updates })
+  if (json?.status !== 'success' || !json.data) {
+    throw new Error(json?.message || 'Failed to save changes to the sheet.')
+  }
+  return {
+    saved: json.data.saved,
+    failed: Array.isArray(json.data.failed) ? json.data.failed : [],
+  }
 }

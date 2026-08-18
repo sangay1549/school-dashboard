@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarClock, Sun, RefreshCw, AlertCircle, Loader2, Plus, Pencil, Trash2, Lock, LogIn, LogOut, Eye, EyeOff, Mail, ShieldCheck } from 'lucide-react'
+import { CalendarClock, Sun, RefreshCw, AlertCircle, Loader2, Plus, Pencil, Trash2 } from 'lucide-react'
 import {
   Avatar,
   Badge,
@@ -16,10 +16,9 @@ import {
 } from '../components/ui'
 import { colorFor, toDRoster } from '../data'
 import { TeacherPicker } from '../components/TeacherPicker'
-import { deleteTodRecord, loginUser, saveTodRecord, updateTodRecord, type ToDRecord } from '../services/api'
+import { deleteTodRecord, saveTodRecord, updateTodRecord, type ToDRecord } from '../services/api'
 import { useToDEntries } from '../useToDEntries'
 import { computeDutyInfo, formatDateLabel, formatDayLabel, parseToDDate, type ToDEntry } from '../tod'
-import type { AuthUser } from '../auth'
 
 function monthKeyOf(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth()}`
@@ -36,42 +35,7 @@ function hasContent(value: string): boolean {
 }
 
 // ---- ToD editing session ----
-// Add/Edit/Delete actions are protected behind a staff login. The authenticated
-// user is kept in localStorage so the session survives a page reload.
-const TOD_SESSION_KEY = 'llss.tod.session'
-
-interface TodSession {
-  user: AuthUser
-  loggedInAt: number
-}
-
-function readTodSession(): AuthUser | null {
-  try {
-    const raw = localStorage.getItem(TOD_SESSION_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as TodSession
-    return parsed?.user && typeof parsed.user.email === 'string' ? parsed.user : null
-  } catch {
-    return null
-  }
-}
-
-function writeTodSession(user: AuthUser) {
-  try {
-    const payload: TodSession = { user, loggedInAt: Date.now() }
-    localStorage.setItem(TOD_SESSION_KEY, JSON.stringify(payload))
-  } catch {
-    // storage unavailable – session is skipped silently
-  }
-}
-
-function clearTodSession() {
-  try {
-    localStorage.removeItem(TOD_SESSION_KEY)
-  } catch {
-    // storage unavailable – nothing to clear
-  }
-}
+// Any signed-in user can add/edit/delete ToD records; no extra permission gate.
 
 const TABLE_HEADERS = [
   'Date',
@@ -207,13 +171,6 @@ export default function ToDView() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
-  const [todUser, setTodUser] = useState<AuthUser | null>(() => readTodSession())
-  const [loginOpen, setLoginOpen] = useState(false)
-  const [loginFields, setLoginFields] = useState({ email: '', password: '' })
-  const [showPassword, setShowPassword] = useState(false)
-  const [loginLoading, setLoginLoading] = useState(false)
-  const [loginError, setLoginError] = useState<string | null>(null)
-
   const months = useMemo(() => {
     const map = new Map<string, string>()
     entries.forEach((e) => {
@@ -319,48 +276,6 @@ export default function ToDView() {
     setSubmitError(null)
   }
 
-  function openLogin() {
-    setLoginFields({ email: '', password: '' })
-    setShowPassword(false)
-    setLoginError(null)
-    setLoginOpen(true)
-  }
-
-  function closeLogin() {
-    if (loginLoading) return
-    setLoginOpen(false)
-    setLoginError(null)
-  }
-
-  async function handleLoginSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    const email = loginFields.email.trim()
-    const password = loginFields.password
-    if (!email || !password) {
-      setLoginError('Please enter both email and password.')
-      return
-    }
-    setLoginLoading(true)
-    setLoginError(null)
-    try {
-      const user = await loginUser(email, password)
-      writeTodSession(user)
-      setTodUser(user)
-      setLoginOpen(false)
-      setLoginFields({ email: '', password: '' })
-      setShowPassword(false)
-    } catch (err) {
-      setLoginError(err instanceof Error ? err.message : 'Failed to sign in.')
-    } finally {
-      setLoginLoading(false)
-    }
-  }
-
-  function handleSessionSignOut() {
-    clearTodSession()
-    setTodUser(null)
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const tab = form.tab === '__new__' ? form.newTab.trim() : form.tab
@@ -433,27 +348,9 @@ export default function ToDView() {
         subtitle="Daily ToD log synced from the shared Google Sheet"
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {todUser ? (
-              <>
-                <span className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">
-                  <Avatar name={todUser.name} color="blue" size="sm" />
-                  <span className="hidden sm:inline">
-                    {todUser.name} · {todUser.role}
-                  </span>
-                  <span className="sm:hidden">{todUser.name}</span>
-                </span>
-                <button onClick={openAdd} className={primaryBtnClass}>
-                  <Plus className="h-4 w-4" /> Add ToD Record
-                </button>
-                <button onClick={handleSessionSignOut} className={secondaryBtnClass} title="Sign out of editing">
-                  <LogOut className="h-4 w-4" /> Sign out
-                </button>
-              </>
-            ) : (
-              <button onClick={openLogin} className={secondaryBtnClass}>
-                <Lock className="h-4 w-4" /> Sign in to edit
-              </button>
-            )}
+            <button onClick={openAdd} className={primaryBtnClass}>
+              <Plus className="h-4 w-4" /> Add ToD Record
+            </button>
             <button onClick={() => void refresh()} disabled={refreshing} className={secondaryBtnClass}>
               <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
               {refreshing ? 'Syncing…' : 'Refresh'}
@@ -602,30 +499,24 @@ export default function ToDView() {
                   )}
                 </td>
                 <td className="whitespace-nowrap px-6 py-4">
-                  {todUser ? (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => openEdit(e)}
-                        title="Edit"
-                        aria-label={`Edit record for ${e.Date}`}
-                        className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(e)}
-                        title="Delete"
-                        aria-label={`Delete record for ${e.Date}`}
-                        className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="text-slate-300" title="Sign in to edit records">
-                      <Lock className="h-4 w-4" />
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => openEdit(e)}
+                      title="Edit"
+                      aria-label={`Edit record for ${e.Date}`}
+                      className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(e)}
+                      title="Delete"
+                      aria-label={`Delete record for ${e.Date}`}
+                      className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             )
@@ -791,87 +682,6 @@ export default function ToDView() {
               ) : (
                 <>
                   <Plus className="h-4 w-4" /> {editing ? 'Save Changes' : 'Add Record'}
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal
-        open={loginOpen}
-        onClose={closeLogin}
-        title="Sign in to edit ToD records"
-        subtitle="Authenticate with your staff account to manage duty logs"
-      >
-        <form onSubmit={handleLoginSubmit} className="space-y-5">
-          <div className="flex items-center gap-2 text-slate-700">
-            <ShieldCheck className="h-5 w-5 text-blue-600" />
-            <span className="text-sm font-semibold">Staff verification</span>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Email</label>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="email"
-                value={loginFields.email}
-                onChange={(e) => setLoginFields((f) => ({ ...f, email: e.target.value }))}
-                placeholder="e.g. name@education.gov.bt"
-                autoComplete="username"
-                autoFocus
-                className={`${inputClass} pl-9`}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
-            <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={loginFields.password}
-                onChange={(e) => setLoginFields((f) => ({ ...f, password: e.target.value }))}
-                placeholder="Enter your password"
-                autoComplete="current-password"
-                className={`${inputClass} pl-9 pr-10`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((s) => !s)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-600"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          {loginError && (
-            <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              {loginError}
-            </div>
-          )}
-
-          <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
-            <button type="button" onClick={closeLogin} disabled={loginLoading} className={secondaryBtnClass}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loginLoading || !loginFields.email.trim() || !loginFields.password}
-              className={primaryBtnClass}
-            >
-              {loginLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Signing in…
-                </>
-              ) : (
-                <>
-                  <LogIn className="h-4 w-4" /> Sign in
                 </>
               )}
             </button>

@@ -20,7 +20,9 @@ export interface DriveFolderConfig {
 const PD_URL = 'https://drive.google.com/drive/u/0/folders/1AotCRCRP5hWCEp1vK6gNJ4J-EJO3GHqJ'
 const HOD_URL = 'https://drive.google.com/drive/u/0/folders/1jrkBaPfZSISS6cMo53YFAUpF8th9S-G'
 const TIMETABLE_URL = 'https://drive.google.com/drive/u/0/folders/1W6huO5gUhRZIB8dMK_ohI9Z7IvdWDYYz'
-const TESTS_URL = 'https://drive.google.com/drive/u/0/folders/17PhEuhkn53gzc2hwYZDhSFh6RJTpNCn3'
+export const TESTS_URL = 'https://drive.google.com/drive/u/0/folders/17PhEuhkn53gzc2hwYZDhSFh6RJTpNCn3'
+const DIBELS_URL = 'https://drive.google.com/drive/u/0/folders/1XItx9eEoHt9IO1bAyu3-AINYrIjqpda3'
+const GENERAL_READING_URL = 'https://drive.google.com/drive/u/0/folders/1znGg0mT1rzansJGLU09bHd-DAmHuU-lq'
 const WELLBEING_URL = 'https://drive.google.com/drive/u/0/folders/1TbbuDKc4ZahbkkVma7hVcJfOWWM-_MbM'
 const ACTION_PLAN_URL = 'https://drive.google.com/drive/u/0/folders/1AHf7MulTfZcXfJbENT02N1Rn3ZrmZ0Ne'
 const STAFF_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1PEXqwqnUiD-MONIYup5nRQAQ75Zq1Pdi/edit?gid=1772900098#gid=1772900098'
@@ -84,6 +86,20 @@ export const driveFolders: Record<string, DriveFolderConfig> = {
       { id: 'TST003', name: 'Science Moderation Report.docx', type: 'doc', size: '290 KB', modified: '27 May 2026' },
       { id: 'TST004', name: 'Exam Seating Plan.pdf', type: 'pdf', size: '620 KB', modified: '22 May 2026' },
     ],
+  },
+  'academic-reading-dibels': {
+    id: 'academic-reading-dibels',
+    title: 'DIBELS Reading Record',
+    subtitle: 'DIBELS reading assessments and records stored in the shared Drive folder',
+    folderUrl: DIBELS_URL,
+    files: [],
+  },
+  'academic-reading-general': {
+    id: 'academic-reading-general',
+    title: 'General Reading 2026',
+    subtitle: 'General reading records stored in the shared Drive folder',
+    folderUrl: GENERAL_READING_URL,
+    files: [],
   },
   'drive-wellbeing': {
     id: 'drive-wellbeing',

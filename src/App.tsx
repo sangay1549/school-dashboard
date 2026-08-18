@@ -11,7 +11,7 @@ import {
   TEACHERS_DETAIL_SHEET_EMBED_URL,
   TEACHERS_DETAIL_SHEET_URL,
 } from './driveEmbeds'
-import { fetchStudentsDetail, fetchTeachersDetail, summarizeEnrollment, totalStudentsFromDetail, type ClassEnrollment, type StudentDetail, type TeacherDetail } from './services/api'
+import { fetchStudentsDetail, fetchTeachersDetail, summarizeEnrollment, totalStudentsFromDetail, type StudentDetail, type TeacherDetail } from './services/api'
 import DashboardView, { type OverviewStats } from './views/DashboardView'
 import StudentsView from './views/StudentsView'
 import StaffView from './views/StaffView'
@@ -23,6 +23,8 @@ import WellbeingView from './views/WellbeingView'
 import PlansView from './views/PlansView'
 import SettingsView from './views/SettingsView'
 import PlaceholderView from './views/PlaceholderView'
+import TestsView from './views/TestsView'
+import AssemblyReadingGrid from './components/AssemblyReadingGrid'
 import LoginView from './views/LoginView'
 import { clearUser, getStoredUser, storeUser, type AuthUser } from './auth'
 import { colorFor, type Student, type TeachingStaff } from './data'
@@ -82,6 +84,7 @@ function studentFromDetail(detail: StudentDetail, index: number): Student | null
     name,
     className: detail.className || CLASS_OPTIONS[index % CLASS_OPTIONS.length],
     attendance,
+    attendanceSource: detail.attendance ? 'sheet' : 'fallback',
     status: detail.status === 'Present' || attendance >= 90 ? 'Present' : 'Absent',
     grade,
     color: colorFor(name),
@@ -113,28 +116,24 @@ export default function App() {
       .map((row, i) => studentFromDetail(row, i))
       .filter((s): s is Student => s !== null),
   )
-  const [enrollment, setEnrollment] = useState<ClassEnrollment[]>(() =>
-    summarizeEnrollment(readCacheRows<StudentDetail>(STUDENTS_CACHE_KEY, CACHE_TTL_MS)),
-  )
   const [totalStudents, setTotalStudents] = useState<number>(() =>
     totalStudentsFromDetail(readCacheRows<StudentDetail>(STUDENTS_CACHE_KEY, CACHE_TTL_MS)),
+  )
+  const [activeClasses, setActiveClasses] = useState<number>(() =>
+    summarizeEnrollment(readCacheRows<StudentDetail>(STUDENTS_CACHE_KEY, CACHE_TTL_MS)).length,
   )
   const [teaching, setTeaching] = useState<TeachingStaff[]>(() =>
     readCacheRows<TeacherDetail>(TEACHERS_CACHE_KEY, CACHE_TTL_MS)
       .map((row, i) => teacherFromDetail(row, i))
       .filter((t): t is TeachingStaff => t !== null),
   )
-  const [studentsLoading, setStudentsLoading] = useState(true)
-  const [studentsError, setStudentsError] = useState<string | null>(null)
-  const [teachersLoading, setTeachersLoading] = useState(true)
-  const [teachersError, setTeachersError] = useState<string | null>(null)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   const overviewStats: OverviewStats = {
     totalStudents: totalStudents || students.length,
     teachingStaff: teaching.length,
     nonTeachingStaff: 0,
-    activeClasses: 0,
+    activeClasses,
     avgAttendance: 0,
   }
 
@@ -146,36 +145,28 @@ export default function App() {
   }, [mobileNavOpen])
 
   async function loadStudents() {
-    setStudentsLoading(true)
-    setStudentsError(null)
     try {
       const rows = await fetchStudentsDetail()
       writeCacheRows(STUDENTS_CACHE_KEY, rows)
-      setEnrollment(summarizeEnrollment(rows))
       setTotalStudents(totalStudentsFromDetail(rows))
+      setActiveClasses(summarizeEnrollment(rows).length)
       setStudents(
         rows.map((row, i) => studentFromDetail(row, i)).filter((s): s is Student => s !== null),
       )
-    } catch (err) {
-      setStudentsError(err instanceof Error ? err.message : 'Could not sync student details from Google Sheets.')
-    } finally {
-      setStudentsLoading(false)
+    } catch {
+      // Keep the cached roster; the Students page embeds the live sheet directly.
     }
   }
 
   async function loadTeachers() {
-    setTeachersLoading(true)
-    setTeachersError(null)
     try {
       const rows = await fetchTeachersDetail()
       writeCacheRows(TEACHERS_CACHE_KEY, rows)
       setTeaching(
         rows.map((row, i) => teacherFromDetail(row, i)).filter((t): t is TeachingStaff => t !== null),
       )
-    } catch (err) {
-      setTeachersError(err instanceof Error ? err.message : 'Could not sync teacher details from Google Sheets.')
-    } finally {
-      setTeachersLoading(false)
+    } catch {
+      // Keep the cached roster; the directory now embeds the live sheet directly.
     }
   }
 
@@ -241,7 +232,11 @@ export default function App() {
 
     if (activeId === 'drive-wellbeing') return <WellbeingView key="drive-wellbeing" />
 
+    if (activeId === 'drive-tests') return <TestsView key="drive-tests" />
+
     if (activeId === '/academic/plans') return <PlansView key="plans" />
+
+    if (activeId === 'academic-reading-assembly') return <AssemblyReadingGrid key="academic-reading-assembly" />
 
     const embed = driveEmbeds[activeId]
     if (embed) return <DriveEmbedView key={activeId} {...embed} />
@@ -255,10 +250,7 @@ export default function App() {
       case 'staff-teaching':
         return (
           <StaffView
-            teaching={teaching}
-            searchQuery={searchQuery}
-            loading={teachersLoading}
-            error={teachersError}
+            teachingCount={teaching.length}
             sheetEmbedUrl={TEACHERS_DETAIL_SHEET_EMBED_URL}
             sheetOpenUrl={TEACHERS_DETAIL_SHEET_URL}
           />
@@ -268,11 +260,6 @@ export default function App() {
       case 'students':
         return (
           <StudentsView
-            students={students}
-            enrollment={enrollment}
-            searchQuery={searchQuery}
-            loading={studentsLoading}
-            error={studentsError}
             sheetEmbedUrl={STUDENTS_DETAIL_SHEET_EMBED_URL}
             sheetOpenUrl={STUDENTS_DETAIL_SHEET_URL}
           />
@@ -285,7 +272,15 @@ export default function App() {
         return <SettingsView user={currentUser} onUpdateUser={handleUpdateUser} />
       case 'overview':
       default:
-        return <DashboardView stats={overviewStats} userName={currentUser.name} onNavigate={handleNavigate} />
+        return (
+          <DashboardView
+            stats={overviewStats}
+            userName={currentUser.name}
+            students={students}
+            teaching={teaching}
+            onNavigate={handleNavigate}
+          />
+        )
     }
   }
 

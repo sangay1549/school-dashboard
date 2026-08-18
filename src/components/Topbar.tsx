@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, CheckCheck, ChevronDown, LogOut, Menu, RefreshCw, Search, Settings, UserCircle2 } from 'lucide-react'
-import { notifications } from '../data'
+import { ChevronDown, LogOut, Menu, RefreshCw, Search, Settings, UserCircle2 } from 'lucide-react'
 import { Avatar } from './ui'
 import type { AuthUser } from '../auth'
 
@@ -28,14 +27,10 @@ function useClickOutside(onOutside: () => void) {
 }
 
 export default function Topbar({ user, searchQuery, onSearchChange, searchPlaceholder, onRefresh, onNavigate, onLogout, onMenuToggle }: TopbarProps) {
-  const [notifOpen, setNotifOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [spinning, setSpinning] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
-  const unread = notifications.filter((n) => !n.read).length
-
-  const notifRef = useClickOutside(() => setNotifOpen(false))
   const profileRef = useClickOutside(() => setProfileOpen(false))
 
   function handleRefresh() {
@@ -84,59 +79,10 @@ export default function Topbar({ user, searchQuery, onSearchChange, searchPlaceh
           <span className="hidden sm:inline">Refresh</span>
         </button>
 
-        <div className="relative" ref={notifRef}>
-          <button
-            onClick={() => {
-              setNotifOpen((o) => !o)
-              setProfileOpen(false)
-            }}
-            className="relative rounded-full border border-slate-200 bg-white p-2 text-slate-500 shadow-sm transition hover:bg-slate-50"
-            aria-label="Notifications"
-          >
-            <Bell className="h-5 w-5" />
-            {unread > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">
-                {unread}
-              </span>
-            )}
-          </button>
-
-          {notifOpen && (
-            <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <p className="text-sm font-semibold text-slate-900">Notifications</p>
-                <button
-                  onClick={() => setNotifOpen(false)}
-                  className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
-                >
-                  <CheckCheck className="h-3.5 w-3.5" /> Mark all read
-                </button>
-              </div>
-              <ul className="max-h-80 overflow-y-auto scrollbar-thin divide-y divide-slate-100">
-                {notifications.map((n) => (
-                  <li key={n.id} className={`px-4 py-3 ${n.read ? 'opacity-60' : 'bg-blue-50/40'}`}>
-                    <div className="flex items-start gap-3">
-                      <span
-                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read ? 'bg-slate-300' : 'bg-blue-600'}`}
-                      />
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-slate-900">{n.title}</p>
-                        <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{n.body}</p>
-                        <p className="mt-1 text-[11px] font-medium text-slate-400">{n.time}</p>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-
         <div className="relative" ref={profileRef}>
           <button
             onClick={() => {
               setProfileOpen((o) => !o)
-              setNotifOpen(false)
             }}
             className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-2 shadow-sm transition hover:bg-slate-50"
           >
