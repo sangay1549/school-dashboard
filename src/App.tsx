@@ -24,7 +24,6 @@ import PlansView from './views/PlansView'
 import SettingsView from './views/SettingsView'
 import PlaceholderView from './views/PlaceholderView'
 import TestsView from './views/TestsView'
-import AssemblyReadingGrid from './components/AssemblyReadingGrid'
 import LoginView from './views/LoginView'
 import { clearUser, getStoredUser, storeUser, type AuthUser } from './auth'
 import { colorFor, type Student, type TeachingStaff } from './data'
@@ -235,8 +234,6 @@ export default function App() {
     if (activeId === 'drive-tests') return <TestsView key="drive-tests" />
 
     if (activeId === '/academic/plans') return <PlansView key="plans" />
-
-    if (activeId === 'academic-reading-assembly') return <AssemblyReadingGrid key="academic-reading-assembly" />
 
     const embed = driveEmbeds[activeId]
     if (embed) return <DriveEmbedView key={activeId} {...embed} />

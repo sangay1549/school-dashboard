@@ -210,9 +210,12 @@ function countFilledCells_(row) {
 }
 
 // Some registers have a merged title row above the real column headers (e.g.
-// "As of 15th July 2026" followed by "Sl.No | Name | Subject | ..."). Detect the
-// first row that is at least as wide as the rows beneath it and use that as the
-// header row, so names and other fields actually get matched.
+// "Morning Assembly Reading — Record Log" spanning every column, a short
+// description line, then "Sl.No | Name | Subject | ..."). Detect the row with
+// the most filled cells within the first rows and use that as the header row,
+// so names and other fields actually get matched. The whole window is scanned
+// (no early break on an empty row) because title/description rows are often
+// followed by blank rows before the real headers.
 function findHeaderRowIndex_(data) {
   var limit = Math.min(data.length, 8);
   var best = 0;
@@ -222,8 +225,6 @@ function findHeaderRowIndex_(data) {
     if (count > bestCount) {
       best = r;
       bestCount = count;
-    } else if (count < bestCount) {
-      break;
     }
   }
   return best;

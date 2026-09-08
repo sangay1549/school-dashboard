@@ -34,54 +34,10 @@ import {
   type AssemblyReadingGrid,
 } from '../services/api'
 
-// ---- Canonical columns ----
-// The register columns requested for the grid. Each column is matched to the real
-// spreadsheet header using the token "hints" below; every hint must appear inside
-// the normalised header before the column is shown / made editable.
-
-interface ColumnDefInfo {
-  key: string
-  label: string
-  hints: string[]
-}
-
-const CANONICAL_COLUMNS: ColumnDefInfo[] = [
-  { key: 'date', label: 'Date', hints: ['date'] },
-  { key: 'studentName', label: 'Student Name', hints: ['student'] },
-  { key: 'classSection', label: 'Class / Section', hints: ['class', 'section'] },
-  { key: 'topic', label: 'Reading Topic / Book', hints: ['topic', 'book'] },
-  { key: 'author', label: 'Author', hints: ['author'] },
-  { key: 'language', label: 'Language', hints: ['language'] },
-  { key: 'teacherName', label: 'Teacher Name', hints: ['teacher'] },
-  { key: 'teacherRole', label: 'Teacher Role', hints: ['role'] },
-  { key: 'pronunciation', label: 'Pronunciation & Clarity', hints: ['pronunciation'] },
-  { key: 'pace', label: 'Pace', hints: ['pace'] },
-  { key: 'volumeTone', label: 'Volume & Tone', hints: ['volume', 'tone'] },
-  { key: 'confidence', label: 'Confidence Level', hints: ['confidence'] },
-  { key: 'readingDate', label: 'Students Reading Date', hints: ['reading', 'date'] },
-  { key: 'remarks', label: 'Remarks / Feedback', hints: ['remark', 'feedback'] },
-  { key: 'readiness', label: 'Readiness Status', hints: ['readiness', 'status'] },
-]
-
-// Resolution order matters: specific columns run first so a header like
-// "Students Reading Date" is not captured by the generic "Date" column.
-const RESOLUTION_ORDER = [
-  'readingDate',
-  'teacherRole',
-  'teacherName',
-  'studentName',
-  'date',
-  'classSection',
-  'topic',
-  'author',
-  'language',
-  'pronunciation',
-  'pace',
-  'volumeTone',
-  'confidence',
-  'remarks',
-  'readiness',
-]
+// ---- Columns ----
+// The grid shows every (non-empty) header that exists in the sheet's tab, so all
+// data is visible and editable even if the sheet is rearranged or columns are
+// added/renamed. Keys are derived from each header to stay unique.
 
 interface ResolvedColumn {
   key: string
@@ -89,39 +45,31 @@ interface ResolvedColumn {
   header: string
 }
 
-function normalizeHeader(label: string): string {
-  return String(label || '')
+function makeUniqueKey(header: string, taken: Set<string>): string {
+  let base = String(header || 'col')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  if (!base) base = 'col'
+  let key = base
+  let i = 2
+  while (taken.has(key)) {
+    key = `${base}_${i}`
+    i++
+  }
+  taken.add(key)
+  return key
 }
 
-// Picks the real spreadsheet headers that correspond to the canonical columns,
-// assigning each header to at most one column.
+// Returns one column per non-empty sheet header, preserving order.
 function resolveColumns(headers: string[]): ResolvedColumn[] {
-  const defs = new Map(CANONICAL_COLUMNS.map((c) => [c.key, c]))
-  const normalized = headers.map(normalizeHeader)
-  const used = new Set<number>()
+  const taken = new Set<string>()
   const resolved: ResolvedColumn[] = []
-
-  for (const key of RESOLUTION_ORDER) {
-    const def = defs.get(key)
-    if (!def) continue
-    let match = -1
-    for (let i = 0; i < normalized.length; i++) {
-      if (used.has(i)) continue
-      const nh = normalized[i]
-      if (!nh) continue
-      if (def.hints.every((token) => nh.includes(token))) {
-        match = i
-        break
-      }
-    }
-    if (match >= 0) {
-      used.add(match)
-      resolved.push({ key: def.key, label: def.label, header: headers[match] })
-    }
+  for (const header of headers) {
+    const label = String(header || '').trim()
+    if (!label) continue
+    resolved.push({ key: makeUniqueKey(label, taken), label, header: label })
   }
-
   return resolved
 }
 
@@ -134,7 +82,16 @@ interface EditableRow {
 
 const PAGE_SIZE = 20
 
-const DEFAULT_SKELETON_HEADERS = CANONICAL_COLUMNS.map((c) => c.label)
+const DEFAULT_SKELETON_HEADERS = [
+  'Date',
+  'Student Name',
+  'Class / Section',
+  'Reading Topic / Book',
+  'Author',
+  'Teacher',
+  'Pronunciation & Clarity',
+  'Remarks / Feedback',
+]
 
 function EditableCell({
   value,
