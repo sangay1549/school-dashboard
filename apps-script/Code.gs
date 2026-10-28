@@ -1,7 +1,7 @@
 // Langthel Lower Secondary School - Apps Script backend
 
 const TOD_SHEET_ID = '1vyQEtlYDIOsGF9Gt2ulJiytfAgJ5PPjCwgSpskrteqI';
-const USERS_SHEET_ID = '1Gq9984H0efOuhlAdP_a_sZtbc04iuXxUDUAfmOMU6jw';
+const USERS_SHEET_ID = '1ZdvRNkCCmSTK5EbqUBe8htdKZIAeNHEtVJMW14XUcpk';
 // Meeting Minutes now embeds the shared Drive folder (1TbbuDKc4ZahbkkVma7hVcjfOWWM-_MbM)
 // directly in the frontend, so the legacy sheet reader below is unused. Set this to a
 // real spreadsheet ID only if you still call action=fetchMinutes.
@@ -9,7 +9,7 @@ const MINUTES_SHEET_ID = '';
 const WELLBEING_FOLDER_ID = '1U0IgQpWhtoHuH0VxZ5MirQrwS3tJjgeV';
 const HOD_MINUTES_ID = '1jrkBaPffzSlSS6cMo53YFAUpF8th9S-G';
 const PD_FOLDER_ID = '1AotCRCRP5hWCEp1vK6gNJ4J-EJO3GHqJ';
-const PLANS_FOLDER_ID = '1G1m3sd_xsDNS1n07BOuVydO01FPK_6JY';
+const PLANS_FOLDER_ID = '1nmm0mNqCSISsJv7jwpyf51PosHfzFYCC';
 const TIMETABLE_FOLDER_ID = '1W6huO5gUhRZlB8dMK_ohI9Z7IvdWDYYz';
 const DETAIL_OF_TEACHERS_SHEET_ID = '1fVUGi7BaGuNQ4n5GkKlzbLnV0ofZjZ591Hm9aPlkS3U';
 const STUDENTS_DETAIL_SHEET_ID = '1EXs5Fk4e1dQkLqgklNoPDGSRcSCR5kVg';
@@ -596,7 +596,7 @@ function handleFetchFolder(contents) {
         id: sub.getId(),
         name: sub.getName(),
         url: 'https://drive.google.com/drive/folders/' + sub.getId(),
-        mimeType: sub.getMimeType(),
+        mimeType: 'application/vnd.google-apps.folder',
         lastUpdated: sub.getLastUpdated().toISOString(),
         size: '',
       });
@@ -722,6 +722,10 @@ function findUsersHeaderIndexes_(headers) {
   };
 }
 
+function getUsersSheet_(ss) {
+  return ss.getSheetByName('Users') || ss.getSheets()[0];
+}
+
 function normalizeEmailFromName_(name) {
   return (
     String(name || '')
@@ -735,7 +739,7 @@ function normalizeEmailFromName_(name) {
 function handlePatchUserEmails() {
   try {
     var ss = SpreadsheetApp.openById(USERS_SHEET_ID);
-    var userSheet = ss.getSheetByName('Users');
+    var userSheet = getUsersSheet_(ss);
     if (!userSheet) {
       var tabs = ss.getSheets();
       for (var t = 0; t < tabs.length; t++) {
@@ -785,7 +789,7 @@ function handleLogin(email, password) {
     }
 
     var ss = SpreadsheetApp.openById(USERS_SHEET_ID);
-    var userSheet = ss.getSheetByName('Users');
+    var userSheet = getUsersSheet_(ss);
     if (!userSheet) {
       return responseJSON_({ status: 'error', message: 'The Users sheet tab was not found. Rename the tab to "Users".' });
     }
@@ -846,7 +850,7 @@ function handleUpdateProfile(payload) {
     }
 
     var ss = SpreadsheetApp.openById(USERS_SHEET_ID);
-    var userSheet = ss.getSheetByName('Users');
+    var userSheet = getUsersSheet_(ss);
     if (!userSheet) {
       return responseJSON_({ status: 'error', message: 'The Users sheet tab was not found. Rename the tab to "Users".' });
     }

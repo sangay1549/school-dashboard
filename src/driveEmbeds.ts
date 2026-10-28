@@ -49,7 +49,7 @@ export const SCHOOL_CALENDAR_SHEET_EMBED_URL = `https://docs.google.com/spreadsh
 // Folder IDs
 export const MEETING_MINUTES_FOLDER_ID = '1TbbuDKc4ZahbkkVma7hVcjfOWWM-_MbM'
 export const PD_FOLDER_ID = '1AotCRCRP5hWCEp1vK6gNJ4J-EJO3GHqJ'
-export const PLANS_FOLDER_ID = '1G1m3sd_xsDNS1n07BOuVydO01FPK_6JY'
+export const PLANS_FOLDER_ID = '1nmm0mNqCSISsJv7jwpyf51PosHfzFYCC'
 export const TIMETABLE_FOLDER_ID = '1W6huO5gUhRZlB8dMK_ohI9Z7IvdWDYYz'
 export const DIBELS_FOLDER_ID = '1XItx9eEoHt9IO1bAyu3-AINYrIjqpda3'
 

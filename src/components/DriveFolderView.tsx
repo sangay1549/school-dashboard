@@ -13,11 +13,13 @@ import {
   FolderSearch,
   Loader2,
   Presentation,
+  RefreshCw,
+  Upload,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { fetchFolderFiles, type DriveFolderFile } from '../services/api'
 import { fileTypeFromName, type DriveFile, type DriveFileType, type DriveFolderConfig } from '../drive'
-import { Badge, EmptyCard, PageHeader, Pagination, SearchInput, Skeleton, secondaryBtnClass } from './ui'
+import { Badge, Card, EmptyCard, Pagination, SearchInput, Skeleton, secondaryBtnClass } from './ui'
 
 const PAGE_SIZE = 6
 
@@ -152,19 +154,32 @@ export default function DriveFolderView({
 
   const pageItems = files.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
   const lastPage = Math.max(1, Math.ceil(files.length / PAGE_SIZE))
+  const folderCount = files.filter((file) => file.type === 'folder').length
+  const documentCount = files.length - folderCount
 
   return (
     <div>
-      <PageHeader
-        title={folder.title}
-        subtitle={folder.subtitle}
-        action={
-          <a href={currentFolderUrl} target="_blank" rel="noopener noreferrer" className={secondaryBtnClass}>
-            <FolderOpen className="h-4 w-4" />
-            Open in Google Drive
-          </a>
-        }
-      />
+      <div className="relative mb-6 overflow-hidden rounded-2xl bg-slate-950 px-6 py-7 text-white shadow-xl shadow-slate-900/10 sm:px-8">
+        <div className="absolute -right-12 -top-20 h-56 w-56 rounded-full bg-blue-500/20 blur-2xl" />
+        <div className="absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-cyan-400/10 blur-3xl" />
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300">
+              <FolderOpen className="h-4 w-4" /> Workspace library
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{folder.title}</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">{folder.subtitle}</p>
+          </div>
+          <div className="relative flex flex-wrap gap-2">
+            <a href={currentFolderUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-lg transition hover:bg-blue-50">
+              <ExternalLink className="h-4 w-4" /> Manage in Drive
+            </a>
+            <a href={currentFolderUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">
+              <Upload className="h-4 w-4" /> Add files
+            </a>
+          </div>
+        </div>
+      </div>
 
       {path.length > 0 && (
         <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1 text-sm">
@@ -206,7 +221,25 @@ export default function DriveFolderView({
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Card className="border-0 bg-blue-50/80 p-4 shadow-none">
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">Visible items</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{files.length}</p>
+          <p className="mt-1 text-xs text-slate-500">Matching this view</p>
+        </Card>
+        <Card className="border-0 bg-amber-50/80 p-4 shadow-none">
+          <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">Folders</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{folderCount}</p>
+          <p className="mt-1 text-xs text-slate-500">Click to browse inside</p>
+        </Card>
+        <Card className="col-span-2 border-0 bg-emerald-50/80 p-4 shadow-none sm:col-span-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Documents</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{documentCount}</p>
+          <p className="mt-1 text-xs text-slate-500">Files and resources</p>
+        </Card>
+      </div>
+
+      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
         <SearchInput
           value={query}
           onChange={(v) => {
@@ -214,11 +247,12 @@ export default function DriveFolderView({
             setPage(1)
           }}
           placeholder={`Search ${files.length || sourceFiles.length} files by name or type…`}
-          className="w-full max-w-sm"
+          className="w-full sm:max-w-md"
         />
-        <Badge tone="blue">
-          {files.length} file{files.length === 1 ? '' : 's'}
-        </Badge>
+        <div className="flex items-center gap-2 sm:ml-auto">
+          <Badge tone="blue">{files.length} item{files.length === 1 ? '' : 's'}</Badge>
+          {fetching && <RefreshCw className="h-4 w-4 animate-spin text-blue-500" aria-label="Refreshing" />}
+        </div>
       </div>
 
       {isLoading ? (
@@ -252,33 +286,34 @@ export default function DriveFolderView({
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <ul className="grid grid-cols-1 divide-y divide-slate-100 md:grid-cols-2 md:gap-px md:divide-y-0 md:bg-slate-100">
+        <div className="rounded-2xl border border-slate-200 bg-slate-100/60 p-3 shadow-sm sm:p-4">
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {pageItems.map((file) => {
               const meta = typeMeta[file.type]
               return (
-                <li key={file.id} className="bg-white">
-                  <div className="flex items-center gap-4 px-5 py-4 transition hover:bg-slate-50">
-                    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${meta.tone}`}>
+                <li key={file.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md">
+                  <div className="flex items-start gap-3">
+                    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${meta.tone}`}>
                       <meta.icon className="h-5 w-5" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-900" title={file.name}>
+                      <p className="truncate text-sm font-bold text-slate-900" title={file.name}>
                         {file.name}
                       </p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-400">
-                        <span className="font-medium text-slate-500">{meta.label}</span>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-slate-400">
+                        <span className="font-semibold text-slate-500">{meta.label}</span>
                         {file.size && <span>{file.size}</span>}
                         {file.modified && <span>{file.modified}</span>}
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
+                  </div>
+                  <div className="mt-4 flex justify-end gap-2">
                       {file.type === 'folder' ? (
                         <button
                           onClick={() => openFolder(file)}
                           title={`Open ${file.name}`}
                           aria-label={`Open folder ${file.name}`}
-                          className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600"
+                          className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700"
                         >
                           <FolderOpen className="h-3.5 w-3.5" />
                           <span className="hidden sm:inline">Open</span>
@@ -290,10 +325,10 @@ export default function DriveFolderView({
                         rel="noopener noreferrer"
                         title={`Preview ${file.name}`}
                         aria-label={`Preview ${file.name}`}
-                        className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600"
+                        className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600"
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">Preview</span>
+                        <span className="hidden sm:inline">Open / edit</span>
                       </a>
                       {file.type !== 'folder' ? (
                         <a
@@ -302,19 +337,18 @@ export default function DriveFolderView({
                           rel="noopener noreferrer"
                           title={`Download ${file.name}`}
                           aria-label={`Download ${file.name}`}
-                          className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-600"
+                          className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-600"
                         >
                           <Download className="h-3.5 w-3.5" />
                           <span className="hidden sm:inline">Download</span>
                         </a>
                       ) : null}
                     </div>
-                  </div>
                 </li>
               )
             })}
           </ul>
-          <div className="border-t border-slate-100">
+          <div className="mt-3 rounded-xl bg-white">
             <Pagination page={page} pageSize={PAGE_SIZE} total={files.length} onChange={(p) => setPage(Math.min(p, lastPage))} />
           </div>
         </div>

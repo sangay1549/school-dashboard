@@ -79,9 +79,6 @@ export interface Notification {
 export const toDRoster: string[] = [
   'Jampel',
   'Sangay Tenzin',
-  'DB tamang',
-  'Jigme Namgyel',
-  'Somraj Rai',
   'yangchen dema',
   'Tandin wangdi',
   'Karma wangchuk',
